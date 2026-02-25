@@ -104,7 +104,36 @@ class _NFCReaderScreenState extends State<NFCReaderScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
-          child: Pa,
+          child: Column(
+            children: [
+              Container(
+                padding: EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _statusColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _statusText,
+                  style: TextStyle(color: Colors.white, fontSize: 18),
+                ),
+              )
+              SizedBox(height: 20),
+              AnimatedContainer(
+                duration: Duration(milliseconds: 500),
+                height: 100,
+                width: 100,
+                decoration: BoxDecoration(
+                  color: Colors.blue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: LinearProgressIndicator(
+                  value: _progressValue,
+                  backgroundColor: Colors.grey[300],
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                ),
+              )
+            ],
+          ),
         ),
       )
       )

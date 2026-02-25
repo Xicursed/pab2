@@ -1,0 +1,22 @@
+[
+    {
+        "nama": "Budi Setiawan",
+        "umur": 30,
+        "alamat": {
+            "Jalan": "Jl. Pahlawan",
+            "Kota": "Surabaya",
+            "provinsi": "Jawa Timur"
+        },
+        "hobi": ["membaca", "bersepeda"]
+    },
+    {
+        "nama": "Ferdinan Lubis",
+        "umur": 25,
+        "alamat": {
+            "Jalan": "Jl. Cipto",
+            "Kota": "Jakarta",
+            "provinsi": "DKI Jakarta"
+        },
+        "hobi": ["menulis", "makan"]
+    }
+]
