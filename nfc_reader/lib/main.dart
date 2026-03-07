@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:nfc_manager/nfc_manager.dart';
+import 'package:nfc_manager/nfc_manager_android.dart';
 
 void main() {
   runApp(const MainApp());
@@ -11,9 +12,7 @@ class MainApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: NFCReaderScreen(),
-    );
+    return const MaterialApp(home: NFCReaderScreen());
   }
 }
 
@@ -31,19 +30,21 @@ class _NFCReaderScreenState extends State<NFCReaderScreen> {
   Color _statusColor = Colors.blue;
   String _statusText = "Tekan tombol untuk memulai pemindaian";
 
- @override
+  @override
   void initState() {
     super.initState();
     _checkNFCAvailability();
   }
 
   void _checkNFCAvailability() async {
-    NfcAvailability availability = await NfcManager.instance.checkAvailability();
-    if(availability != NfcAvailability.enabled) {
+    NfcAvailability availability = await NfcManager.instance
+        .checkAvailability();
+    if (availability != NfcAvailability.enabled) {
       setState(() {
         _statusColor = Colors.red;
-        _nfcIds.add("NFC tidak tersedia pada perangkat ini!");
+        _statusText = "NFC tidak tersedia pada perangkat ini!";
       });
+      return;
     }
   }
 
@@ -53,37 +54,47 @@ class _NFCReaderScreenState extends State<NFCReaderScreen> {
       _isScanning = true;
       _progressValue = 0.2;
       _statusColor = Colors.orange;
-      _statusText = "Scanning NFC....";
+      _statusText = "Scanning NFC...";
     });
 
-
     NfcManager.instance.startSession(
-      pollingOptions: {NfcPollingOption.iso14443},
+      pollingOptions: {NfcPollingOption.iso14443, NfcPollingOption.iso18092, NfcPollingOption.iso15693},
       onDiscovered: (NfcTag tag) async {
-        String timestamp = DateFormat (
-          'yyyy-MM-dd HH:mm:ss'
+        String timestamp = DateFormat(
+          'yyyy-MM-dd HH:mm:ss',
         ).format(DateTime.now());
 
         String? nfcId;
 
-        nfcId = tag.toString();
+        try {
+          final androidTag = NfcTagAndroid.from(tag);
+          if (androidTag != null) {
+            final id = androidTag.id;
+            nfcId = id
+                .map((e) => e.toRadixString(16).padLeft(2, '0'))
+                .join(':')
+                .toUpperCase();
+          }
+        } catch (e) {
+          print('Error: $e');
+        }
 
         if (nfcId != null && nfcId.isNotEmpty) {
           setState(() {
-            _nfcIds.insert(0,"$timestamp - NFC ID: $nfcId");
+            _nfcIds.insert(0, "$timestamp - NFC ID: $nfcId");
             _progressValue = 1.0;
             _statusColor = Colors.green;
-            _statusText = "Kartu Berhasil dibaca";
+            _statusText = "Kartu berhasil dibaca!";
           });
         } else {
           setState(() {
-            _nfcIds.insert(0,"$timestamp - Tidak dapat membaca ID NFC");
+            _nfcIds.insert(0, "$timestamp - Tidak dapat membaca ID NFC");
             _progressValue = 1.0;
             _statusColor = Colors.red;
-            _statusText = "Gagal membaca kartu";
+            _statusText = "Gagal membaca kartu!";
           });
         }
-      }
+      },
     );
   }
 
@@ -116,27 +127,107 @@ class _NFCReaderScreenState extends State<NFCReaderScreen> {
                   _statusText,
                   style: TextStyle(color: Colors.white, fontSize: 18),
                 ),
-              )
+              ),
               SizedBox(height: 20),
               AnimatedContainer(
-                duration: Duration(milliseconds: 500),
-                height: 100,
+                duration: Duration(seconds: 1),
                 width: 100,
+                height: 100,
                 decoration: BoxDecoration(
-                  color: Colors.blue,
-                  borderRadius: BorderRadius.circular(10),
+                  shape: BoxShape.circle,
+                  color: _isScanning ? Colors.orangeAccent : Colors.grey,
                 ),
-                child: LinearProgressIndicator(
-                  value: _progressValue,
-                  backgroundColor: Colors.grey[300],
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                child: Icon(Icons.nfc, size: 50, color: Colors.white),
+              ),
+              SizedBox(height: 20),
+              LinearProgressIndicator(
+                value: _progressValue,
+                minHeight: 8,
+                backgroundColor: Colors.grey,
+                color: _statusColor,
+              ),
+              SizedBox(height: 20),
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 5)],
+                  ),
+                  child: ListView.builder(
+                    padding: EdgeInsets.all(10),
+                    itemCount: _nfcIds.length,
+                    itemBuilder: (context, index) {
+                      String entry = _nfcIds[index];
+                      List<String> parts = entry.split(' - NFC ID: ');
+                      String timeStamp = parts[0];
+                      String nfcId = parts.length > 1
+                          ? parts[1]
+                          : "Tidak ditemukan";
+        
+                      return Card(
+                        elevation: 3,
+                        margin: EdgeInsets.symmetric(vertical: 5),
+                        child: ListTile(
+                          title: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                timeStamp,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              SizedBox(height: 5),
+                              Text(nfcId, style: TextStyle(fontSize: 16)),
+                            ],
+                          ),
+                          // leading: Icon(Icons.history, color: Colors.blueAccent),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              )
+              ),
+              SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ElevatedButton(
+                    onPressed: _startNFCScan,
+                    style: ElevatedButton.styleFrom(
+                      padding: EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    child: Text(
+                      "Mulai Scan",
+                      style: TextStyle(fontSize: 16, color: Colors.blue),
+                    ),
+                  ),
+                  SizedBox(width: 20),
+                  ElevatedButton(
+                    onPressed: _stopNFCScan,
+                    style: ElevatedButton.styleFrom(
+                      padding: EdgeInsets.symmetric(horizontal: 30, vertical: 15),
+                      backgroundColor: Colors.redAccent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    child: Text(
+                      "Stop Scan",
+                      style: TextStyle(fontSize: 16, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
-      )
-      )
-    )
+      ),
+    );
   }
 }
